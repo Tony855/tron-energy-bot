@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Safer V3.4 upgrade: encrypted backup, staged validation, swap, and automatic rollback.
+# V3.4 upgrade: encrypted backup, staged validation, and fail-closed activation.
+# Do not automatically restart the previous application after V4 schema migration.
 set -Eeuo pipefail
 umask 077
 APP_DIR=${APP_DIR:-/opt/tron-energy-bot}
@@ -45,34 +46,46 @@ npm ci --omit=dev
 npm run check
 npm test
 # Apply legacy compatibility migrations, then the additive/idempotent V4 migration.
-# V4 is schema-verified before the live service is stopped or the release is swapped.
 node scripts/migrate-v3.1.js
 node scripts/migrate-v3.3.js
-node scripts/apply-v4-migration.js
 
+# From this point onward, any failure must fail closed. The V4 DDL may be
+# partially committed even when the migration command exits unsuccessfully.
+V4_MIGRATION_ATTEMPTED=0
 SWAPPED=0
-WAS_ACTIVE=0
-if systemctl is-active --quiet "$SERVICE_NAME"; then WAS_ACTIVE=1; fi
-rollback() {
+upgrade_failed() {
   rc=$?
   trap - ERR EXIT
-  if (( SWAPPED == 1 )); then
-    echo "升级阶段失败，正在回滚到旧版本…" >&2
+  if (( V4_MIGRATION_ATTEMPTED == 1 )); then
+    echo "升级失败：V4 数据库迁移已开始，禁止自动启动迁移前的旧版应用。" >&2
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
-    if [[ -d "$APP_DIR" ]]; then mv "$APP_DIR" "$RELEASE_ROOT/failed-$STAMP" 2>/dev/null || true; fi
-    if [[ -d "$PREVIOUS" ]]; then mv "$PREVIOUS" "$APP_DIR"; fi
-    if (( WAS_ACTIVE == 1 )); then systemctl start "$SERVICE_NAME" >/dev/null 2>&1 || true; fi
-    echo "旧版本已尝试恢复；失败版本保留在 $RELEASE_ROOT/failed-$STAMP" >&2
+    if (( rc == 0 )); then rc=1; fi
+    if (( SWAPPED == 1 )); then
+      echo "新版本候选代码保留在：$APP_DIR" >&2
+    else
+      echo "应用目录尚未切换；暂存候选代码保留在：$STAGE" >&2
+    fi
+    if [[ -d "$PREVIOUS" ]]; then
+      echo "旧版本仅保留作人工兼容性评估：$PREVIOUS" >&2
+    fi
+    echo "请检查日志和数据库状态；未经 V4 schema 兼容验证，不要手动启动旧版本。" >&2
   fi
   exit "$rc"
 }
-trap rollback ERR
-trap 'rc=$?; if (( rc != 0 )); then rollback; fi' EXIT
+trap upgrade_failed ERR
+trap 'upgrade_failed' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
+# Stop the old process before any V4 DDL can be partially committed.
+V4_MIGRATION_ATTEMPTED=1
 systemctl stop "$SERVICE_NAME"
+node scripts/apply-v4-migration.js
+
+
 mv "$APP_DIR" "$PREVIOUS"
-SWAPPED=1
 mv "$STAGE" "$APP_DIR"
+SWAPPED=1
 chown -R tronbot:tronbot "$APP_DIR" 2>/dev/null || true
 install -o root -g root -m 0644 "$APP_DIR/deploy/systemd/tron-energy-backup.service" /etc/systemd/system/tron-energy-backup.service
 install -o root -g root -m 0644 "$APP_DIR/deploy/systemd/tron-energy-backup.timer" /etc/systemd/system/tron-energy-backup.timer
@@ -90,6 +103,7 @@ done
 curl -fsS http://127.0.0.1:3080/health >/dev/null
 "$APP_DIR/scripts/ops-monitor.sh"
 SWAPPED=0
+V4_MIGRATION_ATTEMPTED=0
 trap - ERR EXIT
 # Keep the prior release for manual rollback; do not remove it automatically.
 printf '\nV3.4 upgrade completed. Encrypted backup: %s\nPrevious release retained at: %s\n' "$LATEST" "$PREVIOUS"
