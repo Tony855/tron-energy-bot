@@ -15,7 +15,13 @@ module.exports = {
   'cmd.language':     '🌐 语言设置',
 
   // 主菜单
-  'menu.wallets':      '🎧 监听管理',
+  'menu.wallets':      '🎧 钱包管理',
+  'menu.account':      '💰 账户资金',
+  'menu.records':      '🧾 交易记录',
+  'menu.more':         '➕ 更多服务',
+  'submenu.account':   '💰 <b>账户资金</b>\n\n查询余额、获取充值地址或提交提现申请。',
+  'submenu.records':   '🧾 <b>交易记录</b>\n\n查看链上交易、监听状态和每日简报。',
+  'submenu.more':      '➕ <b>更多服务</b>\n\n邀请好友或查看使用帮助。'
   'menu.balance':      '💰 余额查询',
   'menu.deposit':      '📥 充值地址',
   'menu.withdraw':     '📤 提现申请',
