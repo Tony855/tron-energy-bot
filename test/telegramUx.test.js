@@ -44,3 +44,15 @@ test('Telegram persistent command menu stays concise', () => {
   assert.match(index, /const commands = \['start', 'balance', 'wallets', 'help', 'language'\]/);
   assert.doesNotMatch(index, /const commands = \[[^\]]*'transactions'/);
 });
+
+
+test('Mini App stays focused on account balance and wallet binding without duplicating bot menus', () => {
+  const mini = fs.readFileSync(path.join(__dirname, '../public/miniapp/index.html'), 'utf8');
+  assert.match(mini, /walletTitle/);
+  assert.match(mini, /balanceNote/);
+  assert.match(mini, /Telegram\.WebApp\.showConfirm/);
+  assert.match(mini, /--tg-theme-bg-color/);
+  assert.match(mini, /env\(safe-area-inset-bottom\)/);
+  assert.doesNotMatch(mini, /tabOrders|buyEnergyTitle|submitBuyEnergy|loadOrders|myAddresses/);
+  assert.doesNotMatch(mini, /wallets\.length|v-for="w in wallets"/);
+});
