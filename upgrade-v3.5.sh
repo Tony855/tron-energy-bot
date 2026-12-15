@@ -9,7 +9,7 @@ ENV_FILE=${ENV_FILE:-/etc/tron-energy-bot.env}
 RELEASE_ROOT=${RELEASE_ROOT:-/opt/tron-energy-releases}
 [[ $EUID -eq 0 ]] || { echo '请使用 root 执行' >&2; exit 1; }
 [[ -d "$APP_DIR" && -f "$ENV_FILE" ]] || { echo '应用目录或环境文件不存在' >&2; exit 1; }
-[[ -f package.json && -f scripts/backup.sh && -f scripts/ops-monitor.sh ]] || { echo '请在 V3.4 项目根目录执行' >&2; exit 1; }
+[[ -f package.json && -f scripts/backup.sh && -f scripts/ops-monitor.sh ]] || { echo '请在 V3.5 项目根目录执行' >&2; exit 1; }
 command -v systemctl >/dev/null || { echo '需要 systemd' >&2; exit 1; }
 command -v rsync >/dev/null || { echo '缺少 rsync' >&2; exit 1; }
 command -v apt-get >/dev/null || { echo '此脚本面向 Debian/Ubuntu' >&2; exit 1; }
