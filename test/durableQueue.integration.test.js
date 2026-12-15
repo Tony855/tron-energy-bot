@@ -28,19 +28,35 @@ test('durable queue supports MySQL idempotency, concurrent claims, lease recover
   });
 
   try {
-    // Simulate an existing installation before applying the additive V4 migration.
+    // Simulate an existing installation with live business rows before V4.
     await pool.query(`CREATE TABLE energy_orders (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       status ENUM('pending_provider','processing','completed','failed','refunded')
         NOT NULL DEFAULT 'pending_provider'
     ) ENGINE=InnoDB`);
+    await pool.query("INSERT INTO energy_orders (status) VALUES ('pending_provider'),('processing'),('completed'),('failed'),('refunded')");
     const migration = fs.readFileSync(path.join(__dirname, '../sql/migrate_v4_durable_queue.sql'), 'utf8');
-    await pool.query(migration);
-    await pool.query(migration); // migration must be repeatable
+
+    // Simulate a process interruption after the first DDL has committed.
+    // MariaDB DDL is not transactional, so recovery must rerun the whole script.
+    const secondTableDdl = migration.indexOf('CREATE TABLE IF NOT EXISTS background_jobs');
+    assert.ok(secondTableDdl > 0, 'migration must contain the background_jobs DDL');
+    await pool.query(migration.slice(0, secondTableDdl));
+    await pool.query(migration); // resume after partial application
+    await pool.query(migration); // and remain safe on a further retry
+
     const [energyStatusColumns] = await pool.query("SHOW COLUMNS FROM energy_orders LIKE 'status'");
     assert.match(energyStatusColumns[0].Type, /submission_unknown/);
-
     assert.match(energyStatusColumns[0].Type, /cancelled/);
+    const [preservedOrders] = await pool.query('SELECT status FROM energy_orders ORDER BY id');
+    assert.deepEqual(preservedOrders.map(row => row.status),
+      ['pending_provider', 'processing', 'completed', 'failed', 'refunded'],
+      'pre-existing energy order rows and statuses must survive interrupted and repeated migration');
+    const [v4Tables] = await pool.query(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('event_inbox','event_outbox','background_jobs')"
+    );
+    assert.deepEqual(new Set(v4Tables.map(row => String(row.TABLE_NAME || row.table_name))),
+      new Set(['event_inbox', 'event_outbox', 'background_jobs']));
 
     // Exercise advisory locks with independent MariaDB pools/connections.
     const secondPool = mysql.createPool({
