@@ -1,11 +1,12 @@
-# V4 Architecture Refactor Plan
+# V4 Architecture Refactor — historical plan and implementation record
 
-Status: implementation in progress on an isolated branch; production database remains unchanged.
-Target branch: refactor/v4-architecture; base: main.
+> **Status (2026-12-15):** The V4 durable-event/queue schema and application implementation described below have been merged into `main`. This document is retained as the historical design, phased implementation notes, and acceptance checklist; it is not a statement that implementation is still isolated on `refactor/v4-architecture`. The current product release is **3.5.1**; “V4” refers to the architecture/schema work, not the product version. See [CURRENT-RELEASE-STATUS.md](CURRENT-RELEASE-STATUS.md) for the reconciled release and runtime baseline.
+>
+> **Production boundary:** Repository state does not establish whether a production database has received the V4 migration. Treat the target host’s migration state as unknown until independently checked. Do not infer production state from CI.
 
-## 1. Current-state audit
+## 1. Historical current-state audit (before the V4 refactor)
 
-The V3.5 application is a Node.js 22 + Express + grammY + Socket.IO + MySQL modular monolith. It already has valuable foundations: customer-scoped queries, role checks, a transactional balance ledger, encrypted backups, migration scripts, chain verification helpers, and fail-closed supplier placeholders.
+At the time this plan was written, the V3.5 application was a Node.js 22 + Express + grammY + Socket.IO + MySQL modular monolith. It already had valuable foundations: customer-scoped queries, role checks, a transactional balance ledger, encrypted backups, migration scripts, chain verification helpers, and fail-closed supplier placeholders.
 
 Findings that should drive the refactor:
 
@@ -168,7 +169,7 @@ Implement a DB-backed inbox/outbox before adding more event providers.
 
 ## 9. Implementation snapshot (2026-11-11)
 
-Implemented on `refactor/v4-architecture`:
+Historical implementation snapshot recorded on 2026-11-11 (the implementation has since been merged into `main`):
 - Runtime configuration validation, coordinated startup/shutdown, request IDs, liveness/readiness probes, and a startup schema guard that refuses to boot before V4 tables and energy-order enum states exist.
 - Additive MariaDB tables for event inbox, event outbox, and durable background jobs.
 - Signed TRON webhook acceptance: HMAC validation over raw bytes, deterministic transaction identity, Inbox persistence and job enqueue in one transaction, HTTP 202 only after commit.
@@ -180,7 +181,7 @@ Implemented on `refactor/v4-architecture`:
 - Multi-provider quote router core added with circuit breaker; failover is permitted only after an adapter explicitly reports definitive non-acceptance.
 - No real supplier adapters are registered; Mini App energy purchasing remains disabled and fail-closed.
 - Admin energy refunds remain ledger-backed, idempotent, and restricted to confirmed failed orders.
-- CI run #172 passed Node.js 22 syntax checks and all 101 tests, including MariaDB 11.4 integration, migration idempotency, Inbox replay, queue lease recovery, Outbox lease recovery/dead letters, energy provider routing, order-state guards, and startup schema guard.
+- At that historical checkpoint, CI run #172 passed Node.js 22 syntax checks and 101 tests. This is not the current runtime or current CI matrix; see `docs/CURRENT-RELEASE-STATUS.md` and the current workflow for Node.js 24/26 and MariaDB 11.4/11.8.
 
 ## 10. Remaining acceptance gates
 
@@ -192,7 +193,7 @@ Implemented on `refactor/v4-architecture`:
 
 ## 11. Deployment and rollback constraints
 
-- The V4 migration has not been applied to production. Take and verify an encrypted backup before any deployment migration.
+- Production V4 migration status is not established by repository documentation or CI. Check the target host directly and verify an encrypted backup before any deployment migration.
 - Deploy the application only after the migration is applied and checked. Do not enable automatic credit or supplier fulfillment merely because the worker is running.
 - Application rollback should use the prior application image while retaining additive event tables. Before rollback, drain or pause workers and reconcile any energy orders in `submitting` or `submission_unknown`; never blindly resubmit or refund uncertain provider orders.
 - Do not drop Inbox, Outbox, or job tables as part of routine rollback. Their durable records are required for replay and audit.
