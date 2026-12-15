@@ -48,6 +48,11 @@ test('durable queue supports MySQL idempotency, concurrent claims, lease recover
     const [energyStatusColumns] = await pool.query("SHOW COLUMNS FROM energy_orders LIKE 'status'");
     assert.match(energyStatusColumns[0].Type, /submission_unknown/);
     assert.match(energyStatusColumns[0].Type, /cancelled/);
+    // The pre-V4 worker queried status='pending'. The V4 enum deliberately
+    // retains pending_provider, not that legacy value, so it cannot select
+    // V4-era orders even if an old application binary is accidentally started.
+    assert.equal(energyStatusColumns[0].Type.includes("'pending'"), false,
+      'V4 schema must not make legacy status=pending queries match energy orders');
     const [preservedOrders] = await pool.query('SELECT status FROM energy_orders ORDER BY id');
     assert.deepEqual(preservedOrders.map(row => row.status),
       ['pending_provider', 'processing', 'completed', 'failed', 'refunded'],
