@@ -48,8 +48,8 @@ function listen(httpServer, port, host) {
 async function configureBotCommands(instance) {
   if (!instance) return;
   const { t, SUPPORTED } = require('./i18n');
-  const commands = ['start', 'balance', 'wallets', 'addwallet', 'deposit', 'withdraw',
-    'transactions', 'status', 'report', 'referral', 'help', 'language'];
+  // Keep Telegram's persistent command list short; the inline menus expose all customer features.
+  const commands = ['start', 'balance', 'wallets', 'help', 'language'];
   const telegramLanguage = { 'zh-CN': 'zh', en: 'en' };
   const buildCommands = lang => commands.map(command => ({ command, description: t(lang, 'cmd.' + command) }));
   for (const lang of SUPPORTED) {
