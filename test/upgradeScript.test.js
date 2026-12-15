@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const script = fs.readFileSync(new URL('../upgrade-v3.4.sh', `file://${__filename}`).pathname, 'utf8');
+const script = fs.readFileSync(new URL('../upgrade-v3.5.sh', `file://${__filename}`).pathname, 'utf8');
 
 test('upgrade stops the legacy service before V4 migration and swaps only after migration', () => {
   const migration = script.indexOf('node scripts/apply-v4-migration.js');

@@ -96,7 +96,7 @@ async function main() {
       DB_NAME: database
     };
 
-    // Exercise the same ordered legacy migrations used by upgrade-v3.4.sh.
+    // Exercise the same ordered legacy migrations used by upgrade-v3.5.sh.
     await runLegacyMigration('scripts/migrate-v3.1.js', migrationEnv);
     await runLegacyMigration('scripts/migrate-v3.1.js', migrationEnv);
     await runLegacyMigration('scripts/migrate-v3.3.js', migrationEnv);
