@@ -216,7 +216,7 @@ router.get('/energy-orders', async (req, res) => {
 router.post('/bind-wallet', async (req, res) => {
   try {
     const { walletAddress } = req.body;
-    if (!walletAddress || !walletAddress.startsWith('T') || walletAddress.length !== 34) {
+    if (!validateAddress(walletAddress)) {
       return res.status(400).json({ error: msg(req.lang || 'zh-CN', '无效的 TRON 地址格式', 'Invalid TRON address format') });
     }
 
