@@ -62,7 +62,7 @@ async function postBalanceEntry(conn, {
   return { posted: true, duplicate: false, ledgerId: insert.insertId, balanceAfter: afterRows[0].balance };
 }
 
-async function creditRecharge(rechargeId, reviewer = 'system') {
+async function creditRecharge(rechargeId, reviewer = 'system', auditInTransaction = null) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -143,8 +143,10 @@ async function creditRecharge(rechargeId, reviewer = 'system') {
         }
       }
     }
+    const result = { credited: true, amount: order.amount, userId: order.user_id };
+    if (auditInTransaction) await auditInTransaction(conn, result);
     await conn.commit();
-    return { credited: true, amount: order.amount, userId: order.user_id };
+    return result;
   } catch (e) {
     await conn.rollback();
     throw e;
