@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Safer V3.4 upgrade: encrypted backup, staged validation, swap, and automatic rollback.
+# V3.4 upgrade: encrypted backup, staged validation, and fail-closed activation.
+# Do not automatically restart the previous application after V4 schema migration.
 set -Eeuo pipefail
 umask 077
 APP_DIR=${APP_DIR:-/opt/tron-energy-bot}
@@ -53,21 +54,20 @@ node scripts/apply-v4-migration.js
 SWAPPED=0
 WAS_ACTIVE=0
 if systemctl is-active --quiet "$SERVICE_NAME"; then WAS_ACTIVE=1; fi
-rollback() {
+upgrade_failed() {
   rc=$?
   trap - ERR EXIT
   if (( SWAPPED == 1 )); then
-    echo "升级阶段失败，正在回滚到旧版本…" >&2
+    echo "升级失败：V4 数据库迁移已应用，禁止自动启动旧版应用。" >&2
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
-    if [[ -d "$APP_DIR" ]]; then mv "$APP_DIR" "$RELEASE_ROOT/failed-$STAMP" 2>/dev/null || true; fi
-    if [[ -d "$PREVIOUS" ]]; then mv "$PREVIOUS" "$APP_DIR"; fi
-    if (( WAS_ACTIVE == 1 )); then systemctl start "$SERVICE_NAME" >/dev/null 2>&1 || true; fi
-    echo "旧版本已尝试恢复；失败版本保留在 $RELEASE_ROOT/failed-$STAMP" >&2
+    echo "新版本候选代码保留在：$APP_DIR" >&2
+    echo "旧版本仅保留作人工兼容性评估：$PREVIOUS" >&2
+    echo "请先检查日志和 V4 数据库状态；未经兼容验证，不要手动切回旧版本。" >&2
   fi
   exit "$rc"
 }
-trap rollback ERR
-trap 'rc=$?; if (( rc != 0 )); then rollback; fi' EXIT
+trap upgrade_failed ERR
+trap 'rc=$?; if (( rc != 0 )); then upgrade_failed; fi' EXIT
 
 systemctl stop "$SERVICE_NAME"
 mv "$APP_DIR" "$PREVIOUS"
