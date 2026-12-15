@@ -2,8 +2,22 @@
 
 const crypto = require('node:crypto');
 
-function createOutbox({ pool, uuid = crypto.randomUUID } = {}) {
+function createOutbox({ pool, uuid = crypto.randomUUID, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
   if (!pool || typeof pool.execute !== 'function') throw new TypeError('A MySQL-compatible pool is required');
+
+  async function executeClaimUpdate(sql, params = []) {
+    const maxAttempts = 4;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await pool.execute(sql, params);
+      } catch (error) {
+        const retryable = error?.code === 'ER_LOCK_DEADLOCK' ||
+          error?.code === 'ER_LOCK_WAIT_TIMEOUT' || error?.sqlState === '40001';
+        if (!retryable || attempt >= maxAttempts - 1) throw error;
+        await sleep(Math.min(80, 10 * (2 ** attempt)));
+      }
+    }
+  }
 
   async function enqueue(conn, { eventKey, aggregateType, aggregateId, eventType, payload }) {
     if (!/^[a-zA-Z0-9_.:-]{1,190}$/.test(String(eventKey || ''))) throw new Error('Invalid outbox event key');
@@ -25,11 +39,11 @@ function createOutbox({ pool, uuid = crypto.randomUUID } = {}) {
       throw new Error('leaseSeconds must be between 5 and 3600');
     }
     const leaseToken = uuid();
-    await pool.execute(
+    await executeClaimUpdate(
       "UPDATE event_outbox SET status='dead',lease_token=NULL,lease_expires_at=NULL,last_error_code='LEASE_EXPIRED' WHERE status='processing' AND lease_expires_at<=UTC_TIMESTAMP(3) AND attempts>=12 AND event_type=?",
       [eventType]
     );
-    const [result] = await pool.execute(
+    const [result] = await executeClaimUpdate(
       `UPDATE event_outbox SET status='processing',lease_token=?,
         lease_expires_at=DATE_ADD(UTC_TIMESTAMP(3), INTERVAL ? SECOND),attempts=attempts+1
        WHERE event_type=? AND attempts<12
