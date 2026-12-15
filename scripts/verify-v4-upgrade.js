@@ -11,7 +11,7 @@ function replaceRequired(source, search, replacement, marker) {
 }
 
 async function runLegacyMigration(scriptName, env) {
-  execFileSync(process.execPath, [path.join(__dirname, scriptName)], {
+  execFileSync(process.execPath, [path.join(__dirname, '..', scriptName)], {
     cwd: path.join(__dirname, '..'),
     env,
     stdio: 'inherit'
