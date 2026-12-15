@@ -25,7 +25,7 @@ The current source includes:
 - A strict, idempotent `sql/migrate_v4_durable_queue.sql` migration.
 - Fresh-install schema verification and existing-install migration verification.
 - The fresh installer applies the V4 migration and checks the required tables/states before starting services.
-- The existing-install upgrade script `upgrade-v3.4.sh` applies the V3.1/V3.3 compatibility migrations and then the V4 migration before swapping the staged release.
+- The existing-install upgrade script `upgrade-v3.5.sh` applies the V3.1/V3.3 compatibility migrations and then the V4 migration before swapping the staged release.
 
 The historical README sections describing V2.9→V3.0 and earlier V3.x upgrades are historical notes, not a current upgrade recommendation. Before an existing server is upgraded, confirm its actual deployed release, database state, configuration, backup and recovery plan. Do not run an upgrade script merely because its filename looks close to the installed version.
 
