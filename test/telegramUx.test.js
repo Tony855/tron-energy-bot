@@ -8,9 +8,10 @@ const index = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
 const normalize = s => String(s).replace(/\s+/g, ' ');
 
 test('Telegram home menu groups customer actions into compact submenus', () => {
-  for (const key of ['wallets', 'account', 'records', 'energy', 'more', 'miniapp']) {
+  for (const key of ['wallets', 'account', 'records', 'energy', 'more']) {
     assert.ok(bot.includes(`'${key}'`), `missing callback ${key}`);
   }
+  assert.match(bot, /webApp\(t\(lang, 'menu\.miniapp'\)/);
   for (const key of ['balance', 'deposit', 'withdraw', 'transactions', 'status', 'report', 'referral', 'help']) {
     assert.ok(bot.includes(`'${key}'`), `missing nested callback ${key}`);
   }
@@ -37,4 +38,9 @@ test('Telegram command menu is registered at startup', () => {
   assert.match(index, /setMyCommands/);
   assert.match(index, /buildCommands/);
   assert.match(index, /language_code: tg/);
+});
+
+test('Telegram persistent command menu stays concise', () => {
+  assert.match(index, /const commands = \['start', 'balance', 'wallets', 'help', 'language'\]/);
+  assert.doesNotMatch(index, /const commands = \[[^\]]*'transactions'/);
 });
