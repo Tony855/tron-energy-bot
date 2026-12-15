@@ -16,10 +16,10 @@ The committed `package-lock.json` is the reproducible source of truth. Current d
 | bcryptjs | ^3.0.3 |
 | dotenv | ^18.0.10 |
 | express | ^5.3.0 |
-| grammy | ^1.46.0 |
+| grammy | ^1.48.0 |
 | helmet | ^8.3.0 |
 | jsonwebtoken | ^9.0.3 |
-| mysql2 | ^3.24.6 |
+| mysql2 | ^3.26.6 |
 | socket.io | ^4.8.4 |
 
 Express 5 is already the current application dependency. The former Express 4 migration gate is historical and no longer applies to this main branch. Continue to preserve regression coverage for HTTP routing, malformed request bodies, webhook raw-body signatures, authentication/authorization, static Mini App serving, Socket.IO attachment, and graceful shutdown when changing Express or its middleware.
