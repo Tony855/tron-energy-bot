@@ -105,8 +105,8 @@ async function auth(req, res, next) {
   return next();
 }
 
-async function audit(admin, action, targetType, targetId, details = {}, ipAddress = null) {
-  await query(
+async function audit(admin, action, targetType, targetId, details = {}, ipAddress = null, executor = query) {
+  await executor(
     'INSERT INTO admin_audit_logs (admin_username,action,target_type,target_id,details_json,ip_address) VALUES (?,?,?,?,?,?)',
     [admin, action, targetType, targetId == null ? null : String(targetId), JSON.stringify(details), ipAddress]
   );
@@ -571,21 +571,33 @@ app.post('/api/deposits/:id/verify-chain', auth, async (req, res) => {
 
 app.post('/api/deposits/:id/approve', auth, async (req, res) => {
   try {
-    const result = await creditRecharge(Number(req.params.id), req.admin.username);
-    await audit(req.admin.username, 'approve_recharge', 'recharge', req.params.id, result);
+    const result = await creditRecharge(Number(req.params.id), req.admin.username,
+      (conn, details) => audit(req.admin.username, 'approve_recharge', 'recharge', req.params.id, details, null, conn.execute.bind(conn)));
     res.json(result);
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 app.post('/api/deposits/:id/reject', auth, async (req, res) => {
-  const result = await query(
-    "UPDATE recharge_orders SET status='rejected',note=?,reviewed_by=?,reviewed_at=NOW() WHERE id=? AND status='pending'",
-    [String(req.body?.note || '管理员拒绝').slice(0, 500), req.admin.username, Number(req.params.id)]
-  );
-  if (!result.affectedRows) return res.status(400).json({ error: '订单不存在或已处理' });
-  await audit(req.admin.username, 'reject_recharge', 'recharge', req.params.id, { note: String(req.body?.note || '管理员拒绝').slice(0, 500) });
-  res.json({ ok: true });
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const note = String(req.body?.note || '管理员拒绝').slice(0, 500);
+    const [rows] = await conn.execute('SELECT id,status FROM recharge_orders WHERE id=? FOR UPDATE', [Number(req.params.id)]);
+    if (!rows.length || rows[0].status !== 'pending') throw new Error('订单不存在或已处理');
+    await conn.execute(
+      "UPDATE recharge_orders SET status='rejected',note=?,reviewed_by=?,reviewed_at=NOW() WHERE id=? AND status='pending'",
+      [note, req.admin.username, Number(req.params.id)]
+    );
+    await audit(req.admin.username, 'reject_recharge', 'recharge', req.params.id, { note }, null, conn.execute.bind(conn));
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (e) {
+    await conn.rollback();
+    res.status(400).json({ error: e.message });
+  } finally {
+    conn.release();
+  }
 });
 app.get('/api/deposit-wallets', auth, async (req, res) => {
   res.json(listResp(await query("SELECT id,user_id,address,label,last_scanned_at,created_at FROM wallets WHERE wallet_type='deposit' ORDER BY id DESC LIMIT 200")));
@@ -645,8 +657,8 @@ app.post('/api/withdrawals/:id/approve', auth, async (req, res) => {
       "UPDATE withdrawal_requests SET status='approved',reviewed_by=?,reviewed_at=NOW() WHERE id=?",
       [req.admin.username, wr.id]
     );
+    await audit(req.admin.username, 'withdrawal_approved', 'withdrawal', id, { amount: wr.amount, user_id: wr.user_id }, null, conn.execute.bind(conn));
     await conn.commit();
-    await audit(req.admin.username, 'withdrawal_approved', 'withdrawal', id, { amount: wr.amount, user_id: wr.user_id });
     res.json({ ok: true, status: 'approved', note: '已扣减可用余额；请人工完成链上转账后录入交易哈希。' });
   } catch (e) {
     await conn.rollback();
@@ -676,8 +688,8 @@ app.post('/api/withdrawals/:id/reject', auth, async (req, res) => {
       "UPDATE withdrawal_requests SET status='rejected',reviewed_by=?,reviewed_at=NOW(),note=? WHERE id=?",
       [req.admin.username, req.body?.note ? String(req.body.note).slice(0, 500) : '管理员拒绝', id]
     );
+    await audit(req.admin.username, 'withdrawal_rejected', 'withdrawal', id, { previous_status: wr.status }, null, conn.execute.bind(conn));
     await conn.commit();
-    await audit(req.admin.username, 'withdrawal_rejected', 'withdrawal', id, { previous_status: wr.status });
     res.json({ ok: true });
   } catch (e) {
     await conn.rollback();
