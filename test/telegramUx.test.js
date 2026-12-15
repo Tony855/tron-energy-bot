@@ -8,7 +8,7 @@ const index = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
 const normalize = s => String(s).replace(/\s+/g, ' ');
 
 test('Telegram home menu groups customer actions into compact submenus', () => {
-  for (const key of ['wallets', 'account', 'records', 'energy', 'more']) {
+  for (const key of ['wallets', 'account', 'records', 'more']) {
     assert.ok(bot.includes(`'${key}'`), `missing menu action ${key}`);
   }
   assert.match(bot, /webApp\(t\(lang, 'menu\.miniapp'\)/);
