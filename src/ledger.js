@@ -70,8 +70,10 @@ async function creditRecharge(rechargeId, reviewer = 'system', auditInTransactio
     const order = orders[0];
     if (!order) throw new Error('充值订单不存在');
     if (order.status === 'credited' || order.status === 'approved') {
+      const result = { credited: false, reason: 'already_processed' };
+      if (auditInTransaction) await auditInTransaction(conn, result);
       await conn.commit();
-      return { credited: false, reason: 'already_processed' };
+      return result;
     }
     if (order.status !== 'pending') throw new Error('订单状态不允许审核');
     let depositAddress = null;
