@@ -43,21 +43,21 @@ async function main() {
     // This deliberately removes the later wallet cursor/ownership changes and
     // restores the old global wallet uniqueness and single-column FK.
     let schema = fs.readFileSync(schemaPath, 'utf8')
-      .replace(/^CREATE DATABASE IF NOT EXISTS tron_energy\\b/m, 'CREATE DATABASE IF NOT EXISTS ' + database)
+      .replace(/^CREATE DATABASE IF NOT EXISTS tron_energy\b/m, 'CREATE DATABASE IF NOT EXISTS ' + database)
       .replace(/^USE tron_energy;/m, 'USE ' + database + ';');
 
     for (const column of [
-      '  scan_from_timestamp BIGINT NULL,\\n',
-      '  trc20_cursor VARCHAR(512) NULL,\\n',
-      '  trx_cursor VARCHAR(512) NULL,\\n'
+      '  scan_from_timestamp BIGINT NULL,\n',
+      '  trc20_cursor VARCHAR(512) NULL,\n',
+      '  trx_cursor VARCHAR(512) NULL,\n'
     ]) {
       schema = replaceRequired(schema, column, '', 'remove_v3_1_column');
     }
 
     schema = replaceRequired(
       schema,
-      '  UNIQUE KEY uq_wallet_user_address (user_id, address),\\n  UNIQUE KEY uq_wallet_id_user (id, user_id),\\n',
-      '  UNIQUE KEY uq_wallet_address (address),\\n',
+      '  UNIQUE KEY uq_wallet_user_address (user_id, address),\n  UNIQUE KEY uq_wallet_id_user (id, user_id),\n',
+      '  UNIQUE KEY uq_wallet_address (address),\n',
       'restore_v3_2_wallet_unique'
     );
     schema = replaceRequired(
@@ -155,7 +155,7 @@ async function main() {
       throw new Error('UPGRADE_ENUM_STATES_MISSING');
     }
 
-    process.stdout.write('[existing-install-upgrade] V3.1, V3.3, and V4 migrations passed twice; existing wallet, recharge, and energy records preserved\\n');
+    process.stdout.write('[existing-install-upgrade] V3.1, V3.3, and V4 migrations passed twice; existing wallet, recharge, and energy records preserved\n');
   } finally {
     await connection.query('DROP DATABASE IF EXISTS `' + database + '`').catch(() => {});
     await connection.end();
@@ -163,6 +163,6 @@ async function main() {
 }
 
 main().catch(error => {
-  process.stderr.write('[existing-install-upgrade] failed: ' + error.message + '\\n');
+  process.stderr.write('[existing-install-upgrade] failed: ' + error.message + '\n');
   process.exitCode = 1;
 });
