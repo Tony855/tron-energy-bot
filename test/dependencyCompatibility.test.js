@@ -21,7 +21,8 @@ test('security-sensitive direct dependencies are on the approved refreshed versi
   assert.equal(lock.packages['node_modules/dotenv'].version, '18.0.10');
   assert.equal(lock.packages['node_modules/express'].version, '5.3.0');
   assert.equal(lock.packages['node_modules/jsonwebtoken'].version, '9.0.3');
-  assert.equal(lock.packages['node_modules/mysql2'].version, '3.24.6');
+  assert.equal(lock.packages['node_modules/grammy'].version, '1.48.0');
+  assert.equal(lock.packages['node_modules/mysql2'].version, '3.26.6');
   assert.equal(lock.packages['node_modules/socket.io'].version, '4.8.4');
 });
 
