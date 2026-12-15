@@ -62,7 +62,7 @@ async function postBalanceEntry(conn, {
   return { posted: true, duplicate: false, ledgerId: insert.insertId, balanceAfter: afterRows[0].balance };
 }
 
-async function creditRecharge(rechargeId, reviewer = 'system') {
+async function creditRecharge(rechargeId, reviewer = 'system', auditInTransaction = null) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -70,8 +70,10 @@ async function creditRecharge(rechargeId, reviewer = 'system') {
     const order = orders[0];
     if (!order) throw new Error('充值订单不存在');
     if (order.status === 'credited' || order.status === 'approved') {
+      const result = { credited: false, reason: 'already_processed' };
+      if (auditInTransaction) await auditInTransaction(conn, result);
       await conn.commit();
-      return { credited: false, reason: 'already_processed' };
+      return result;
     }
     if (order.status !== 'pending') throw new Error('订单状态不允许审核');
     let depositAddress = null;
@@ -143,8 +145,10 @@ async function creditRecharge(rechargeId, reviewer = 'system') {
         }
       }
     }
+    const result = { credited: true, amount: order.amount, userId: order.user_id };
+    if (auditInTransaction) await auditInTransaction(conn, result);
     await conn.commit();
-    return { credited: true, amount: order.amount, userId: order.user_id };
+    return result;
   } catch (e) {
     await conn.rollback();
     throw e;

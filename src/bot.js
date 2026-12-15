@@ -42,12 +42,23 @@ const backHome   = (lang = 'zh-CN') => new InlineKeyboard().text(t(lang, 'menu.h
 const cancelMenu = (lang = 'zh-CN') => new InlineKeyboard().text(t(lang, 'menu.cancel'), 'cancel').text(t(lang, 'menu.home_short'), 'home');
 
 const homeMenu = (lang = 'zh-CN') => new InlineKeyboard()
-  .text(t(lang, 'menu.wallets'), 'wallets').text(t(lang, 'menu.balance'), 'balance').row()
-  .text(t(lang, 'menu.deposit'), 'deposit').text(t(lang, 'menu.withdraw'), 'withdraw').row()
-  .text(t(lang, 'menu.transactions'), 'transactions').text(t(lang, 'menu.status'), 'status').row()
-  .text(t(lang, 'menu.report'), 'report').text(t(lang, 'menu.energy'), 'energy').row()
-  .text(t(lang, 'menu.referral'), 'referral').text(t(lang, 'menu.help'), 'help').row()
+  .text(t(lang, 'menu.wallets'), 'wallets').text(t(lang, 'menu.account'), 'account').row()
+  .text(t(lang, 'menu.records'), 'records').text(t(lang, 'menu.more'), 'more').row()
   .webApp(t(lang, 'menu.miniapp'), 'https://tron.v2net.cc/miniapp/');
+
+const accountMenu = (lang = 'zh-CN') => new InlineKeyboard()
+  .text(t(lang, 'menu.balance'), 'balance').row()
+  .text(t(lang, 'menu.deposit'), 'deposit').text(t(lang, 'menu.withdraw'), 'withdraw').row()
+  .text(t(lang, 'menu.home_short'), 'home');
+
+const recordsMenu = (lang = 'zh-CN') => new InlineKeyboard()
+  .text(t(lang, 'menu.transactions'), 'transactions').row()
+  .text(t(lang, 'menu.status'), 'status').text(t(lang, 'menu.report'), 'report').row()
+  .text(t(lang, 'menu.home_short'), 'home');
+
+const moreMenu = (lang = 'zh-CN') => new InlineKeyboard()
+  .text(t(lang, 'menu.referral'), 'referral').text(t(lang, 'menu.help'), 'help').row()
+  .text(t(lang, 'menu.home_short'), 'home');
 
 const walletMenu = (lang = 'zh-CN') => new InlineKeyboard()
   .text(t(lang, 'wallet.add'), 'wallet:add').row()
@@ -528,6 +539,21 @@ ${t(lang, 'home.security')}`,
   });
 
   bot.callbackQuery('home',   async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
+  bot.callbackQuery('account', async ctx => {
+    await ctx.answerCallbackQuery();
+    const lang = await langOf(ctx, query);
+    await render(ctx, t(lang, 'submenu.account'), accountMenu(lang));
+  });
+  bot.callbackQuery('records', async ctx => {
+    await ctx.answerCallbackQuery();
+    const lang = await langOf(ctx, query);
+    await render(ctx, t(lang, 'submenu.records'), recordsMenu(lang));
+  });
+  bot.callbackQuery('more', async ctx => {
+    await ctx.answerCallbackQuery();
+    const lang = await langOf(ctx, query);
+    await render(ctx, t(lang, 'submenu.more'), moreMenu(lang));
+  });
   bot.callbackQuery('cancel', async ctx => {
     pendingInput.delete(ctx.from.id);
     await ctx.answerCallbackQuery({ text: '已取消' });

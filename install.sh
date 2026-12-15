@@ -363,7 +363,7 @@ info "等待健康检查..."
 healthy=0
 _elapsed=0; _delay=1
 while (( _elapsed < 60 )); do
-  if curl --connect-timeout 2 --max-time 4 -fsS http://127.0.0.1:3080/health >/tmp/tron-energy-install-health.json; then healthy=1; break; fi
+  if curl --connect-timeout 2 --max-time 4 -fsS http://127.0.0.1:3080/health/ready >/tmp/tron-energy-install-health.json; then healthy=1; break; fi
   sleep "$_delay"
   _elapsed=$(( _elapsed + _delay ))
   _delay=$(( _delay < 8 ? _delay * 2 : 8 ))

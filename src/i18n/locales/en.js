@@ -14,7 +14,13 @@ module.exports = {
   'cmd.language':     '🌐 Language',
 
   // Main menu
-  'menu.wallets':      '🎧 Monitoring',
+  'menu.wallets':      '🎧 Wallets',
+  'menu.account':      '💰 Account',
+  'menu.records':      '🧾 Activity',
+  'menu.more':         '➕ More',
+  'submenu.account':   '💰 <b>Account</b>\n\nCheck your balance, get a deposit address, or submit a withdrawal request.',
+  'submenu.records':   '🧾 <b>Activity</b>\n\nView transactions, monitoring status, and the daily report.',
+  'submenu.more':      '➕ <b>More</b>\n\nInvite friends or view help.',
   'menu.balance':      '💰 Balance',
   'menu.deposit':      '📥 Deposit',
   'menu.withdraw':     '📤 Withdraw',
