@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ENV_FILE=${ENV_FILE:-/etc/tron-energy-bot.env}
-HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:3080/health}
+HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:3080/health/ready}
 SERVICE_NAME=${SERVICE_NAME:-tron-energy}
 BACKUP_TIMER=${BACKUP_TIMER:-tron-energy-backup.timer}
 BACKUP_ROOT=${BACKUP_ROOT:-/var/backups/tron-energy-bot}
