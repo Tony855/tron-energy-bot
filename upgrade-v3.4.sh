@@ -79,8 +79,8 @@ node scripts/apply-v4-migration.js
 
 systemctl stop "$SERVICE_NAME"
 mv "$APP_DIR" "$PREVIOUS"
-SWAPPED=1
 mv "$STAGE" "$APP_DIR"
+SWAPPED=1
 chown -R tronbot:tronbot "$APP_DIR" 2>/dev/null || true
 install -o root -g root -m 0644 "$APP_DIR/deploy/systemd/tron-energy-backup.service" /etc/systemd/system/tron-energy-backup.service
 install -o root -g root -m 0644 "$APP_DIR/deploy/systemd/tron-energy-backup.timer" /etc/systemd/system/tron-energy-backup.timer
