@@ -46,28 +46,36 @@ npm ci --omit=dev
 npm run check
 npm test
 # Apply legacy compatibility migrations, then the additive/idempotent V4 migration.
-# V4 is schema-verified before the live service is stopped or the release is swapped.
 node scripts/migrate-v3.1.js
 node scripts/migrate-v3.3.js
-node scripts/apply-v4-migration.js
 
+# From this point onward, any failure must fail closed. The V4 DDL may be
+# partially committed even when the migration command exits unsuccessfully.
+V4_MIGRATION_ATTEMPTED=0
 SWAPPED=0
-WAS_ACTIVE=0
-if systemctl is-active --quiet "$SERVICE_NAME"; then WAS_ACTIVE=1; fi
 upgrade_failed() {
   rc=$?
   trap - ERR EXIT
-  if (( SWAPPED == 1 )); then
-    echo "升级失败：V4 数据库迁移已应用，禁止自动启动旧版应用。" >&2
+  if (( V4_MIGRATION_ATTEMPTED == 1 )); then
+    echo "升级失败：V4 数据库迁移已开始，禁止自动启动迁移前的旧版应用。" >&2
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
-    echo "新版本候选代码保留在：$APP_DIR" >&2
-    echo "旧版本仅保留作人工兼容性评估：$PREVIOUS" >&2
-    echo "请先检查日志和 V4 数据库状态；未经兼容验证，不要手动切回旧版本。" >&2
+    if (( SWAPPED == 1 )); then
+      echo "新版本候选代码保留在：$APP_DIR" >&2
+    else
+      echo "应用目录尚未切换；暂存候选代码保留在：$STAGE" >&2
+    fi
+    if [[ -d "$PREVIOUS" ]]; then
+      echo "旧版本仅保留作人工兼容性评估：$PREVIOUS" >&2
+    fi
+    echo "请检查日志和数据库状态；未经 V4 schema 兼容验证，不要手动启动旧版本。" >&2
   fi
   exit "$rc"
 }
 trap upgrade_failed ERR
 trap 'rc=$?; if (( rc != 0 )); then upgrade_failed; fi' EXIT
+
+V4_MIGRATION_ATTEMPTED=1
+node scripts/apply-v4-migration.js
 
 systemctl stop "$SERVICE_NAME"
 mv "$APP_DIR" "$PREVIOUS"
@@ -90,6 +98,7 @@ done
 curl -fsS http://127.0.0.1:3080/health >/dev/null
 "$APP_DIR/scripts/ops-monitor.sh"
 SWAPPED=0
+V4_MIGRATION_ATTEMPTED=0
 trap - ERR EXIT
 # Keep the prior release for manual rollback; do not remove it automatically.
 printf '\nV3.4 upgrade completed. Encrypted backup: %s\nPrevious release retained at: %s\n' "$LATEST" "$PREVIOUS"
