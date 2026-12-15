@@ -26,3 +26,14 @@ test('upgrade retains previous release and never attempts destructive database r
   assert.match(script, /Previous release retained/);
   assert.doesNotMatch(script, /DROP DATABASE|DROP TABLE|MODIFY COLUMN status ENUM\('pending_provider','processing'/);
 });
+
+
+test('upgrade runs the complete V3.1, V3.3, and V4 migration chain after backup verification', () => {
+  const backupVerified = script.indexOf('./scripts/verify-backup.sh "$LATEST"');
+  const v31 = script.indexOf('node scripts/migrate-v3.1.js');
+  const v33 = script.indexOf('node scripts/migrate-v3.3.js');
+  const v4 = script.indexOf('node scripts/apply-v4-migration.js');
+  const stop = script.indexOf('systemctl stop "$SERVICE_NAME"');
+  assert.ok(backupVerified >= 0 && v31 > backupVerified);
+  assert.ok(v33 > v31 && v4 > v33 && stop > v4);
+});
