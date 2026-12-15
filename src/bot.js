@@ -43,8 +43,8 @@ const cancelMenu = (lang = 'zh-CN') => new InlineKeyboard().text(t(lang, 'menu.c
 
 const homeMenu = (lang = 'zh-CN') => new InlineKeyboard()
   .text(t(lang, 'menu.wallets'), 'wallets').text(t(lang, 'menu.account'), 'account').row()
-  .text(t(lang, 'menu.records'), 'records').text(t(lang, 'menu.energy'), 'energy').row()
-  .text(t(lang, 'menu.more'), 'more').webApp(t(lang, 'menu.miniapp'), 'https://tron.v2net.cc/miniapp/');
+  .text(t(lang, 'menu.records'), 'records').text(t(lang, 'menu.more'), 'more').row()
+  .webApp(t(lang, 'menu.miniapp'), 'https://tron.v2net.cc/miniapp/');
 
 const accountMenu = (lang = 'zh-CN') => new InlineKeyboard()
   .text(t(lang, 'menu.balance'), 'balance').row()
