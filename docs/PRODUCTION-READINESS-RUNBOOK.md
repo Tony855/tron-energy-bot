@@ -58,7 +58,7 @@ Validate table counts, critical ledger totals, user count, latest transaction/or
 5. Run the schema guard and read-only application smoke checks.
 6. Restart the service and verify readiness, worker spawn, and queue dispatch.
 
-The migration is additive. **Application rollback does not mean destructive schema rollback.** If application smoke checks fail, stop workers and roll back the application release to the last known-good code that is compatible with the additive schema. Do not drop V4 tables, remove enum values, or restore an old database over production as an automatic rollback.
+The migration is additive. **Application rollback does not mean destructive schema rollback.** If application smoke checks fail, stop the service and workers. Use only a previously verified application build that is compatible with the additive V4 schema; a pre-V4 binary is not a safe rollback target. The current upgrade script fails closed after a V4 migration attempt: it leaves the service stopped and retains release directories for investigation rather than automatically starting the pre-migration binary. Do not drop V4 tables, remove enum values, or restore an old database over production as an automatic rollback.
 
 A database restore is a separately approved disaster-recovery action. It requires a verified backup, an explicit recovery-point decision, write freeze, reconciliation of deposits/orders since the backup, and two-person approval. Never restore over the live database as an ad-hoc response.
 

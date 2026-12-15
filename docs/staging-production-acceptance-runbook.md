@@ -57,8 +57,9 @@ Record request IDs and sanitized logs. Never attach session cookies, webhook sec
 
 The V4 migration creates tables and expands an enum. It does not provide a safe automatic down migration. Do not drop the new tables or shrink the enum while newer application code may have written to them.
 
-- If the application release must be rolled back, stop workers first and deploy the previously approved compatible application version.
-- Preserve the new tables and enum values until an operator has verified no newer code path depends on them.
+- If the application release must be rolled back, stop the service and workers first. Only deploy an application build that has been explicitly verified to start and operate against the additive V4 schema. A pre-V4 binary is not an approved rollback target merely because its release directory remains available.
+- The current upgrade flow is fail-closed once V4 migration is attempted: on failure it keeps the service stopped and retains candidate/previous release directories for investigation; it does not automatically restart the pre-migration binary.
+- Preserve the new tables and enum values. Do not run a schema downgrade or delete V4 tables as part of application rollback. A database restore is a separate disaster-recovery operation, performed against an isolated target first and cut over only after reconciliation and explicit approval.
 - If database restoration is required, restore the pre-migration backup to a separate database first, validate it, then perform a controlled cutover with the release owner. Never overwrite the only copy of the current database.
 - Record data written after the backup. Reconcile or replay those records before declaring recovery complete.
 
