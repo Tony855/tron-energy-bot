@@ -59,6 +59,7 @@ upgrade_failed() {
   if (( V4_MIGRATION_ATTEMPTED == 1 )); then
     echo "升级失败：V4 数据库迁移已开始，禁止自动启动迁移前的旧版应用。" >&2
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
+    if (( rc == 0 )); then rc=1; fi
     if (( SWAPPED == 1 )); then
       echo "新版本候选代码保留在：$APP_DIR" >&2
     else
@@ -72,12 +73,16 @@ upgrade_failed() {
   exit "$rc"
 }
 trap upgrade_failed ERR
-trap 'rc=$?; if (( rc != 0 )); then upgrade_failed; fi' EXIT
+trap 'upgrade_failed' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
+# Stop the old process before any V4 DDL can be partially committed.
 V4_MIGRATION_ATTEMPTED=1
+systemctl stop "$SERVICE_NAME"
 node scripts/apply-v4-migration.js
 
-systemctl stop "$SERVICE_NAME"
+
 mv "$APP_DIR" "$PREVIOUS"
 mv "$STAGE" "$APP_DIR"
 SWAPPED=1
