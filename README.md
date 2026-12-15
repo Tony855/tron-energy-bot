@@ -41,27 +41,23 @@ sudo bash install.sh
 - TRON 充值核验、提现核验、财务账本和异常审计
 - age 加密备份、可选 rclone 异地复制、备份验证与恢复演练
 - systemd 每日备份 timer 与每 5 分钟运维监控 timer
-- V3.0 独立发布目录、切换后健康检查、失败自动回滚尝试
+- 暂存发布验证与 V4 migration 后 fail-closed 激活
 
-## 升级 V2.9 → V3.0
+## 历史版本升级说明（仅供查阅）
 
-1. 先确认 `/etc/tron-energy-bot.env` 中 `AGE_RECIPIENT` 与 `AGE_IDENTITY_FILE` 匹配，私钥文件可读，且备份存储空间足够。
-2. 确认实际部署目录为 `/opt/tron-energy-bot`、systemd 服务为 `tron-energy`，服务运行用户为 `tronbot`。如不一致，先检查并修改 `upgrade-v3.0.sh` 顶部变量/服务配置，不要直接运行。
-3. 在解压后的 V3.0 项目根目录执行：
+本 README 后续 V2.x / V3.x 小节记录历史功能与历史发布背景，不再提供可直接执行的历史升级命令。旧命令可能引用已经移除或不再受支持的脚本，也可能描述与当前 V4 durable queue schema 不兼容的应用回滚行为。请勿按历史章节中的命令升级当前部署。
 
-   ```bash
-   sudo bash upgrade-v3.0.sh
-   ```
+当前唯一推荐的已有部署升级入口是项目根目录中的：
 
-4. 升级后检查：
+```bash
+sudo bash upgrade-v3.5.sh
+```
 
-   ```bash
-   systemctl status tron-energy --no-pager
-   systemctl status tron-energy-backup.timer tron-energy-ops-monitor.timer --no-pager
-   curl -fsS http://127.0.0.1:3080/health
-   ```
+`upgrade-v3.4.sh` 仅作为旧入口兼容 wrapper 转发到 `upgrade-v3.5.sh`。执行前必须确认源应用版本、数据库结构、配置和备份可恢复性，并先在脱敏数据库副本上完成迁移演练。升级脚本没有对任意历史版本提供兼容性承诺；不确定源版本或 schema 时应停止，不要尝试跳过迁移或手工拼接旧升级脚本。
 
-升级脚本先执行加密备份与备份验证，再准备新版本；只有检查和测试通过才停止线上服务并切换。旧版本会保留在 `/opt/tron-energy-releases/previous-TIMESTAMP`，失败的新版本会保留在 `failed-TIMESTAMP`。回滚是尽力恢复机制，仍需人工检查 systemd 日志和健康接口；请勿把它当作无需维护的零停机升级。
+V4 migration 开始后，失败处理为 fail-closed：停止服务并保留候选代码和旧版本目录，不自动启动迁移前应用，也不执行 schema downgrade。只有经过 V4 schema 兼容性验证的应用版本才可用于人工应用回退。数据库恢复属于单独的灾难恢复流程，必须先隔离恢复和校验，不能覆盖唯一生产数据库。
+
+`docs/CURRENT-RELEASE-STATUS.md` 是当前版本与升级边界的状态记录；`docs/staging-production-acceptance-runbook.md` 和 `docs/PRODUCTION-READINESS-RUNBOOK.md` 是环境验收门禁。仓库 CI 通过不等于真实历史数据库迁移或生产恢复已验收。
 
 ## 运维监控
 
@@ -91,18 +87,7 @@ npm test
 - Telegram 新增 `/status`、`/transactions`、`/removewallet`；管理员可使用 `/pendingrecharges`、`/verifyrecharge ID`、`/approverecharge ID`、`/rejectrecharge ID 原因`。管理员命令仅对 `ADMIN_TELEGRAM_IDS` 中的 Telegram 数字 ID 开放。
 - 链上充值必须先通过指定 USDT 合约、目标充值地址、精确金额和已确认 Transfer 事件核验，才允许管理员入账；默认不自动入账。
 
-### 从 V3.0 升级
-
-在 V3.1 源码根目录执行：
-
-```bash
-sudo bash upgrade-v3.1.sh
-```
-
-升级脚本会先执行 V3.0 的加密备份流程、在独立目录安装依赖并运行测试，再应用 `scripts/migrate-v3.1.js` 的增量数据库迁移，最后切换服务并健康检查。升级前确认 `AGE_RECIPIENT` 与 `AGE_IDENTITY_FILE` 匹配。
-
-注意：TRONGrid 接口有速率限制，首次回补大量历史交易需要多轮完成。轮询不是实时推送；只有节点返回的已确认交易会被处理。请先在测试环境验证地址格式、TRONGrid API Key 和充值核验流程。真实能量供应商与自动链上付款仍未接入。
-
+历史升级命令已归档：V3.1 的旧升级脚本和步骤不适用于当前版本。当前升级入口请参阅本文顶部的“历史版本升级说明”。
 
 ## V3.2 — event-only + Socket.IO (IMPORTANT)
 
@@ -120,13 +105,7 @@ Limitations: V3.2 event-only webhook supports **confirmed USDT-TRC20** transacti
 - Each detected event is saved against the matching customer's wallet row. Telegram transfer notifications are sent to that wallet owner's Telegram account; Socket.IO events remain on the authenticated admin channel, not a shared customer room.
 - No customer-facing web login/session is provided in this release; customer interaction remains through Telegram. The web console is an admin console and can view multiple customers according to the administrator's role.
 
-Upgrade from V3.2 from the V3.3 source directory:
-
-```bash
-sudo bash upgrade-v3.3.sh
-```
-
-The migration applies `scripts/migrate-v3.1.js` and `scripts/migrate-v3.3.js` after creating an encrypted backup and running tests. Verify database backup and review migration output before production use. Database-level constraints and automated source tests do not replace a real MySQL integration test.
+Historical upgrade command archived: do not run the old V3.3 upgrade flow against a current installation. Use only the current existing-install entrypoint described at the top of this README, after verifying the actual source schema and completing an isolated migration rehearsal.
 
 ## V3.4 — Telegram 顾客交互体验
 
@@ -149,7 +128,7 @@ sudo bash install.sh
 
 安全和运行说明：
 
-- `install.sh` 是全新安装脚本。如果 `/opt/tron-energy-bot` 已有内容、`/etc/tron-energy-bot.env` 或 systemd 服务已存在，脚本会拒绝覆盖；已有部署请使用对应的 `upgrade-v*.sh`。
+- `install.sh` 是全新安装脚本。如果 `/opt/tron-energy-bot` 已有内容、`/etc/tron-energy-bot.env` 或 systemd 服务已存在，脚本会拒绝覆盖；已有部署请先确认实际源版本和数据库状态，再使用当前唯一推荐入口 `upgrade-v3.5.sh`；不要运行历史版本章节中的旧升级命令。
 - MySQL 应用账号使用 `'tronbot'@'127.0.0.1'`，与 `DB_HOST=127.0.0.1` 保持一致，并在启动服务前进行连接验证。
 - 默认 `TRON_EVENT_ONLY=true`、`AUTO_CREDIT_CONFIRMED=false`。TronGrid 公共 HTTPS API 不会主动推送事件，必须配置第三方 TRON 主网事件 Webhook 服务；脚本不会伪造实时链上监听。
 - 如果填写域名，脚本只配置 Nginx HTTP 反向代理（包括 WebSocket Upgrade）。DNS 指向本机后，仍需按提示单独安装 Certbot 并签发 HTTPS 证书。
