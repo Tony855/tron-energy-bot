@@ -45,19 +45,16 @@ cd "$STAGE"
 npm ci --omit=dev
 npm run check
 npm test
-# Apply legacy compatibility migrations, then the additive/idempotent V4 migration.
-node scripts/migrate-v3.1.js
-node scripts/migrate-v3.3.js
-
-# From this point onward, any failure must fail closed. The V4 DDL may be
-# partially committed even when the migration command exits unsuccessfully.
+# From the first database migration onward, any failure must fail closed.
+# Stop every application writer before legacy compatibility DDL or V4 DDL runs.
+# A failed migration may leave committed DDL; do not restart the old application.
 V4_MIGRATION_ATTEMPTED=0
 SWAPPED=0
 upgrade_failed() {
   rc=$?
   trap - ERR EXIT
   if (( V4_MIGRATION_ATTEMPTED == 1 )); then
-    echo "升级失败：V4 数据库迁移已开始，禁止自动启动迁移前的旧版应用。" >&2
+    echo "升级失败：数据库迁移序列已开始，禁止自动启动迁移前的旧版应用。" >&2
     systemctl stop "$SERVICE_NAME" >/dev/null 2>&1 || true
     if (( rc == 0 )); then rc=1; fi
     if (( SWAPPED == 1 )); then
@@ -68,7 +65,7 @@ upgrade_failed() {
     if [[ -d "$PREVIOUS" ]]; then
       echo "旧版本仅保留作人工兼容性评估：$PREVIOUS" >&2
     fi
-    echo "请检查日志和数据库状态；未经 V4 schema 兼容验证，不要手动启动旧版本。" >&2
+    echo "请检查日志和数据库状态；未经完整 schema 兼容验证，不要手动启动旧版本。" >&2
   fi
   exit "$rc"
 }
@@ -77,9 +74,11 @@ trap 'upgrade_failed' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# Stop the old process before any V4 DDL can be partially committed.
+# Stop the old process before any database DDL can be partially committed.
 V4_MIGRATION_ATTEMPTED=1
 systemctl stop "$SERVICE_NAME"
+node scripts/migrate-v3.1.js
+node scripts/migrate-v3.3.js
 node scripts/apply-v4-migration.js
 
 

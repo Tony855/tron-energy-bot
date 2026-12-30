@@ -38,7 +38,7 @@ test('upgrade runs the complete V3.1, V3.3, and V4 migration chain after backup 
   const migrationAttempt = script.indexOf('V4_MIGRATION_ATTEMPTED=1');
   const stop = script.indexOf('systemctl stop "$SERVICE_NAME"', migrationAttempt);
   assert.ok(backupVerified >= 0 && v31 > backupVerified);
-  assert.ok(v33 > v31 && migrationAttempt > v33 && stop > migrationAttempt && v4 > stop);
+  assert.ok(migrationAttempt > backupVerified && stop > migrationAttempt && v31 > stop && v33 > v31 && v4 > v33);
 });
 
 

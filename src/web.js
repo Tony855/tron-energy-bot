@@ -19,6 +19,13 @@ const { verifyDepositTransfer } = require('./chainDepositVerify');
 const { createSharedLoginGuard } = require('./sharedLoginGuard');
 const { canAccess, VALID_ROLES } = require('./rbac');
 const { getWorkerHealth } = require('./workerSupervisor');
+const { signatureValid } = require('./eventSignature');
+const { createWebhookRateLimiter } = require('./webhookRateLimit');
+const webhookRateLimiter = createWebhookRateLimiter({
+  windowMs: Number(process.env.TRON_WEBHOOK_RATE_WINDOW_MS || 60_000),
+  maxRequests: Number(process.env.TRON_WEBHOOK_RATE_MAX_REQUESTS || 120),
+  maxKeys: Number(process.env.TRON_WEBHOOK_RATE_MAX_KEYS || 10_000)
+});
 
 const loginGuard = createSharedLoginGuard(pool, { maxAttempts: Number(process.env.LOGIN_MAX_ATTEMPTS || 5), windowMs: Number(process.env.LOGIN_WINDOW_MS || 15 * 60 * 1000), lockMs: Number(process.env.LOGIN_LOCK_MS || 15 * 60 * 1000) });
 
@@ -51,20 +58,16 @@ if (process.env.ACCESS_LOG !== '0') {
     next();
   });
 }
-// 简单 IP 节流：同一个 IP 1 秒内重复请求直接 429（防暴力探测）
-const webhookThrottle = new Map();
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, t] of webhookThrottle) if (now - t > 60_000) webhookThrottle.delete(k);
-}, 60_000).unref();
+// Rate-limit only authenticated provider requests; the limiter has a hard identity cap.
 
 app.post('/api/events/tron', express.raw({ type: 'application/json', limit: '32kb', inflate: false }), async (req, res) => {
+  const secret = process.env.TRON_EVENT_WEBHOOK_SECRET;
+  if (!secret) return res.status(503).json({ error: 'event provider not configured' });
+  const signature = req.get('x-tron-signature');
+  if (!signatureValid(req.body, signature, secret)) return res.status(401).json({ error: 'invalid signature' });
   const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
-  const last = webhookThrottle.get(ip) || 0;
-  if (Date.now() - last < 1000) return res.status(429).json({ error: 'too many requests' });
-  webhookThrottle.set(ip, Date.now());
-  if (!process.env.TRON_EVENT_WEBHOOK_SECRET) return res.status(503).json({ error: 'event provider not configured' });
-  try { return res.status(202).json(await require('./eventBridge').handleEvent(req.body, req.get('x-tron-signature'))); }
+  if (!webhookRateLimiter.allow(ip)) return res.status(429).json({ error: 'too many authenticated webhook requests' });
+  try { return res.status(202).json(await require('./eventBridge').handleEvent(req.body, signature)); }
   catch (e) { return res.status(e.status || 503).json({ error: e.status ? e.message : 'chain verification unavailable' }); }
 });
 app.use(express.json({ limit: '100kb', inflate: false }));
