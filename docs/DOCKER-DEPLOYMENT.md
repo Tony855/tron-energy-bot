@@ -25,7 +25,7 @@ cp .env.example .env
 Edit `.env` and set at least:
 
 - `BOT_TOKEN`
-- `DB_NAME=tron_energy`
+- `DB_NAME=tron_energy` (the current SQL bootstrap uses this fixed database name; do not change it)
 - `DB_USER=tronbot`
 - `DB_PASSWORD` to a unique strong password
 - `DB_ROOT_PASSWORD` to a different unique strong password
@@ -34,7 +34,7 @@ Edit `.env` and set at least:
 - `TRONGRID_API_KEY`
 - `TRON_EVENT_WEBHOOK_SECRET` (at least 32 random bytes)
 
-Set `DB_HOST=db` and `DB_PORT=3306`; Compose also enforces these values for the containers. Do not commit `.env`. Restrict it to the deployment account (for example, mode 600).
+Set `DB_NAME=tron_energy`, `DB_HOST=db` and `DB_PORT=3306`; Compose enforces these values for the containers. The repository's SQL bootstrap currently contains `USE tron_energy`, so a custom database name is not supported. Do not commit `.env`. Restrict it to the deployment account (for example, mode 600).
 
 Generate secrets without putting them in shell history:
 
