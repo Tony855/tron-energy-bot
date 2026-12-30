@@ -119,12 +119,13 @@ async function creditRecharge(rechargeId, reviewer = 'system', auditInTransactio
     const [refRows] = await conn.execute('SELECT referred_by FROM users WHERE id=?', [order.user_id]);
     if (refRows[0]?.referred_by) {
       const [settings] = await conn.execute("SELECT setting_value FROM app_settings WHERE setting_key='referral_commission_percent' LIMIT 1");
-      const percent = Number(settings[0]?.setting_value ?? process.env.REFERRAL_COMMISSION_PERCENT ?? 3);
-      if (Number.isFinite(percent) && percent > 0 && percent <= 100) {
+      const percent = String(settings[0]?.setting_value ?? process.env.REFERRAL_COMMISSION_PERCENT ?? '3').trim();
+      const pctScaled = parseReferralPercent(percent);
+      if (pctScaled !== null) {
         const amtMicros = toMicros(String(order.amount));
-        // 微单位 × 百分比 ÷ 100，向下取整；百分比用 1/100 精度（如 3.25 → 325/10000）
-        const pctScaled = BigInt(Math.round(percent * 100));
-        const commissionMicros = (amtMicros * pctScaled) / 10000n;
+        // Percent is stored to four decimal places: amount micros × percent units / 1,000,000.
+        // Integer arithmetic and floor rounding keep the ledger exact at DECIMAL(30,6).
+        const commissionMicros = calculateReferralCommissionMicros(amtMicros, pctScaled);
         const amount = microsToDecimal(commissionMicros);
         if (commissionMicros > 0n) {
           const [existing] = await conn.execute('SELECT id FROM referral_commissions WHERE recharge_order_id=? FOR UPDATE', [order.id]);
@@ -163,4 +164,22 @@ const VALID_REFERENCE_TYPES = new Set([
   'recharge', 'referral', 'withdrawal', 'energy_order', 'manual'
 ]);
 
-module.exports = { creditRecharge, postBalanceEntry };
+function parseReferralPercent(value) {
+  const raw = String(value ?? '').trim();
+  if (!/^(?:0|[1-9]\d{0,2})(?:\\.\d{1,4})?$/.test(raw)) return null;
+  const [whole, fraction = ''] = raw.split('.');
+  const scaled = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'));
+  return scaled > 0n && scaled <= 1000000n ? scaled : null;
+}
+
+function calculateReferralCommissionMicros(amountMicros, percentScaled) {
+  if (typeof amountMicros !== 'bigint' || amountMicros < 0n ||
+      typeof percentScaled !== 'bigint' || percentScaled < 0n || percentScaled > 1000000n) {
+    throw new TypeError('Invalid referral commission inputs');
+  }
+  return (amountMicros * percentScaled) / 1000000n;
+}
+
+module.exports = {
+  creditRecharge, postBalanceEntry, parseReferralPercent, calculateReferralCommissionMicros
+};
