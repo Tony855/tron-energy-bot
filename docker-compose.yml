@@ -33,7 +33,6 @@ services:
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: tron_energy
-      DB_NAME: tron_energy
     command: ["node", "scripts/apply-v4-migration.js"]
     depends_on:
       db:
