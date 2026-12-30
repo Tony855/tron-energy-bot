@@ -166,7 +166,7 @@ const VALID_REFERENCE_TYPES = new Set([
 
 function parseReferralPercent(value) {
   const raw = String(value ?? '').trim();
-  if (!/^(?:0|[1-9]\\d{0,2})(?:\\.\\d{1,4})?$/.test(raw)) return null;
+  if (!/^(?:0|[1-9]\d{0,2})(?:\\.\d{1,4})?$/.test(raw)) return null;
   const [whole, fraction = ''] = raw.split('.');
   const scaled = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'));
   return scaled > 0n && scaled <= 1000000n ? scaled : null;
