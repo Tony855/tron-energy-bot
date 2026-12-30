@@ -3,7 +3,7 @@ services:
     image: mariadb:11.8
     restart: unless-stopped
     environment:
-      MARIADB_DATABASE: ${DB_NAME:-tron_energy}
+      MARIADB_DATABASE: tron_energy
       MARIADB_USER: ${DB_USER:?Set DB_USER in .env}
       MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
@@ -32,6 +32,7 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 3306
+      DB_NAME: tron_energy
     command: ["node", "scripts/apply-v4-migration.js"]
     depends_on:
       db:
