@@ -86,3 +86,32 @@ jobs:
         run: npm run check
       - name: Unit tests
         run: npm test
+
+
+  docker:
+    name: Docker image and Compose validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Create CI-only environment
+        run: |
+          cat > .env <<'EOF'
+          BOT_TOKEN=ci-placeholder
+          DB_HOST=db
+          DB_PORT=3306
+          DB_NAME=tron_energy
+          DB_USER=tronbot
+          DB_PASSWORD=ci-db-password
+          DB_ROOT_PASSWORD=ci-root-password
+          JWT_SECRET=ci-jwt-secret
+          ADMIN_USERNAME=ci-admin
+          ADMIN_PASSWORD_HASH=ci-password-hash
+          TRONGRID_API_KEY=ci-trongrid-key
+          TRON_EVENT_WEBHOOK_SECRET=ci-webhook-secret-at-least-32-bytes
+          EOF
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build production image
+        run: docker build --pull --tag tron-energy-bot:ci .

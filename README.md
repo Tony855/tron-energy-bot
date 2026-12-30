@@ -2,6 +2,24 @@
 
 **当前应用版本：3.5.1**（`VERSION` 与 `package.json.version` 一致）。
 
+## Docker Compose 部署
+
+项目同时支持 Docker Compose 与现有 systemd 部署。Docker 全新部署、配置和运维步骤见 [docs/DOCKER-DEPLOYMENT.md](docs/DOCKER-DEPLOYMENT.md)。
+
+快速启动：
+
+```bash
+cp .env.example .env
+# 编辑 .env，设置 Telegram、数据库、JWT、管理员和 TRON Webhook 密钥
+docker compose config
+docker compose build --pull
+docker compose up -d
+docker compose ps
+docker compose logs -f app
+```
+
+Compose 部署使用 MariaDB 持久化卷、一次性 V4 migration 服务和非 root 应用容器。当前主进程会在容器内监督 durable worker，因此默认只运行一个 app 副本；不要通过增加 app replicas 来扩容。Docker 部署不能替代加密备份，也不会自动启用真实能量供应商履约。
+
 ## 当前安装与升级指引
 
 ### 全新安装
