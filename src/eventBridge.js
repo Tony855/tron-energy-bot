@@ -21,7 +21,7 @@ function initSocket(server) {
     try {
       const token = socket.handshake.auth?.token;
       const claims = jwt.verify(token, process.env.JWT_SECRET, { issuer: 'tron-energy-bot', audience: 'tron-energy-admin' });
-      if (!claims?.username || !SOCKET_EVENT_ROLES.monitorStatusRoles?.includes(claims.role) && !['super_admin','finance','operator','auditor'].includes(claims.role)) {
+      if (!claims?.username || !['super_admin', 'finance', 'operator', 'auditor'].includes(claims.role)) {
         throw new Error('unauthorized');
       }
       socket.data.claims = claims;
