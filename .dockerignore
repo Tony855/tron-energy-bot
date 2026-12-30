@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+coverage
+logs
+backups
+*.age
+*.sql.gz
+.DS_Store
